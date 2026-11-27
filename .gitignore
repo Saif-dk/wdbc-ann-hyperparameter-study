@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+*.egg-info/
+
+# Data (keep the README only)
+data/*
+!data/README.md
+
+# Experiment tracking and artifacts
+mlruns/
+*.pt
+*.pth
+*.h5
+*.joblib
+results/models/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

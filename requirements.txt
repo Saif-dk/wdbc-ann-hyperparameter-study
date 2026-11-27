@@ -1,0 +1,12 @@
+numpy
+pandas
+scikit-learn
+matplotlib
+seaborn
+scipy
+torch            # or replace with tensorflow; pick ONE framework
+optuna
+mlflow
+shap
+pyyaml
+jupyter

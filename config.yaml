@@ -1,0 +1,37 @@
+# Central configuration. No hyperparameters should be hardcoded elsewhere.
+
+seed: 42
+
+data:
+  source: uci            # uci | sklearn
+  test_size: 0.15
+  val_size: 0.15
+  stratify: true
+  drop_columns: [id]     # never feed the ID column to the model
+
+model:
+  hidden_layers: [15]    # paper baseline: single hidden layer, 15 neurons
+  activation: sigmoid
+  dropout: 0.0
+  l2: 0.0
+
+training:
+  optimizer: adam
+  learning_rate: 0.001
+  batch_size: 32
+  max_epochs: 200
+  early_stopping_patience: 20
+
+evaluation:
+  cv_folds: 10
+  cv_repeats: 5
+  metrics: [accuracy, precision, recall, f1, roc_auc]
+
+tuning:
+  method: taguchi        # taguchi | grid | random | optuna
+  n_trials: 50
+
+tracking:
+  backend: mlflow        # mlflow | csv
+  experiment_name: breast-cancer-ann
+  results_dir: results
