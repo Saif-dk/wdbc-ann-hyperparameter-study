@@ -3,7 +3,7 @@
 seed: 42
 
 data:
-  source: uci            # uci | sklearn
+  source: sklearn         # uci | sklearn
   test_size: 0.15
   val_size: 0.15
   stratify: true
