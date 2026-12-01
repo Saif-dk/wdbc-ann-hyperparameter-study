@@ -8,6 +8,10 @@ Rules to respect:
 
 import pandas as pd
 from sklearn.datasets import load_breast_cancer
+from sklearn.decomposition import PCA
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 
 def load_raw_data(config: dict) -> tuple[pd.DataFrame, pd.Series]:
@@ -38,12 +42,58 @@ def load_raw_data(config: dict) -> tuple[pd.DataFrame, pd.Series]:
 
 
 def split_data(X, y, config: dict):
-    """Return stratified train / validation / test splits."""
-    # TODO (Step 2)
-    raise NotImplementedError
+    """Return stratified train / validation / test splits.
+
+    Returns (X_train, X_val, X_test, y_train, y_val, y_test).
+
+    Sizes come from config (default 70 / 15 / 15, matching the reference paper).
+    The test set is cut off FIRST and never used for any decision. The validation
+    set is then taken from the remainder, so val_size is expressed as a fraction
+    of the WHOLE dataset (not of the remainder).
+
+    Stratification keeps the malignant/benign ratio the same in all three subsets,
+    which matters with only ~85 samples in val/test. Row labels (the DataFrame
+    index) are preserved so that overlap between subsets can be checked.
+    """
+    cfg = config["data"]
+    test_size, val_size = cfg["test_size"], cfg["val_size"]
+    if test_size <= 0 or val_size <= 0 or test_size + val_size >= 1:
+        raise ValueError("test_size and val_size must be > 0 and sum to < 1.")
+
+    seed = config["seed"]
+    strat = y if cfg.get("stratify", True) else None
+
+    # 1) hold out the test set
+    X_rest, X_test, y_rest, y_test = train_test_split(
+        X, y, test_size=test_size, stratify=strat, random_state=seed
+    )
+
+    # 2) split the remainder into train / validation
+    val_fraction = val_size / (1.0 - test_size)
+    strat_rest = y_rest if cfg.get("stratify", True) else None
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_rest, y_rest, test_size=val_fraction, stratify=strat_rest, random_state=seed
+    )
+
+    return X_train, X_val, X_test, y_train, y_val, y_test
 
 
-def build_preprocessor(config: dict):
-    """Return a preprocessing object (e.g. scaler, optional feature selection)."""
-    # TODO (Step 2)
-    raise NotImplementedError
+def build_preprocessor(config: dict) -> Pipeline:
+    """Return an UNFITTED preprocessing pipeline.
+
+    Why a Pipeline: when you call .fit(X_train), the scaler learns its mean/std
+    from the training data only. Calling .transform() on validation/test data then
+    reuses those statistics. Inside cross-validation, wrapping preprocessing and
+    model in one Pipeline makes scikit-learn refit the scaler on each training fold,
+    which prevents leakage.
+
+    Optional step (off by default), read from config['preprocessing']:
+        pca_components: null | int | float   -> adds PCA after scaling
+    """
+    steps = [("scaler", StandardScaler())]
+
+    pca_components = config.get("preprocessing", {}).get("pca_components")
+    if pca_components is not None:
+        steps.append(("pca", PCA(n_components=pca_components, random_state=config["seed"])))
+
+    return Pipeline(steps)
