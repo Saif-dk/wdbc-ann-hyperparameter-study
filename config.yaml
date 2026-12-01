@@ -35,3 +35,6 @@ tracking:
   backend: mlflow        # mlflow | csv
   experiment_name: breast-cancer-ann
   results_dir: results
+
+preprocessing:
+  pca_components: null   # null = scaling only; an int = PCA after scaling
