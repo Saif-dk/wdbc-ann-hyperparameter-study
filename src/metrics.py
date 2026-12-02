@@ -12,6 +12,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
+from scipy.stats import t as t_dist
 from scipy.stats import wilcoxon
 from sklearn.metrics import (
     ConfusionMatrixDisplay,
@@ -116,3 +118,26 @@ def statistical_comparison(scores_a, scores_b, alpha: float = 0.05) -> dict:
         "p_value": p_value,
         "significant": bool(p_value < alpha),
     }
+
+
+def summarize_cv(per_fold: pd.DataFrame, n_splits: int,
+                 metrics=("accuracy", "precision", "recall", "f1", "roc_auc", "fn", "fp")) -> pd.DataFrame:
+    """Summarize per-fold CV results: mean, std, min, max and a 95% confidence interval.
+
+    The CI uses the Nadeau-Bengio correction for resampled CV: fold scores share
+    training data, so a naive CI (std / sqrt(n)) is far too narrow. With n scores
+    from k-fold CV, the variance of the mean is estimated as
+        (1/n + n_test/n_train) * s^2,   n_test/n_train = 1/(k-1)
+    and the t distribution with n-1 degrees of freedom is used.
+    """
+    n = len(per_fold)
+    ratio = 1.0 / (n_splits - 1)
+    t_crit = t_dist.ppf(0.975, df=n - 1)
+    rows = {}
+    for name in metrics:
+        v = per_fold[name].astype(float)
+        s2 = v.var(ddof=1)
+        half = t_crit * np.sqrt((1.0 / n + ratio) * s2)
+        rows[name] = {"mean": v.mean(), "std": np.sqrt(s2), "min": v.min(), "max": v.max(),
+                      "ci95_low": v.mean() - half, "ci95_high": v.mean() + half}
+    return pd.DataFrame(rows).T

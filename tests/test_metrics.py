@@ -96,3 +96,28 @@ def test_comparison_mixed_differences_not_significant():
 def test_comparison_length_mismatch_raises():
     with pytest.raises(ValueError):
         statistical_comparison([0.9, 0.9], [0.9])
+
+
+def test_summarize_cv_matches_hand_formula():
+    import pandas as pd
+    from scipy.stats import t
+
+    from src.metrics import summarize_cv
+
+    df = pd.DataFrame({"accuracy": [0.90, 1.00, 0.95, 0.95]})
+    s = summarize_cv(df, n_splits=4, metrics=("accuracy",)).loc["accuracy"]
+    n, var = 4, df["accuracy"].var(ddof=1)
+    half = t.ppf(0.975, n - 1) * np.sqrt((1 / n + 1 / 3) * var)    # n_test/n_train = 1/(k-1) = 1/3
+    assert s["mean"] == pytest.approx(0.95)
+    assert s["ci95_low"] == pytest.approx(0.95 - half) and s["ci95_high"] == pytest.approx(0.95 + half)
+    # corrected interval is wider than the naive one
+    assert half > t.ppf(0.975, n - 1) * np.sqrt(var / n)
+
+
+def test_summarize_cv_constant_scores_have_zero_width():
+    import pandas as pd
+
+    from src.metrics import summarize_cv
+
+    s = summarize_cv(pd.DataFrame({"recall": [1.0] * 5}), n_splits=5, metrics=("recall",)).loc["recall"]
+    assert s["std"] == 0 and s["ci95_low"] == s["ci95_high"] == 1.0
