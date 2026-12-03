@@ -3,11 +3,14 @@
 seed: 42
 
 data:
-  source: sklearn         # uci | sklearn
+  source: sklearn        # sklearn | uci (uci loader not implemented yet)
   test_size: 0.15
   val_size: 0.15
   stratify: true
   drop_columns: [id]     # never feed the ID column to the model
+
+preprocessing:
+  pca_components: null   # null = scaling only; an int = PCA after scaling
 
 model:
   hidden_layers: [15]    # paper baseline: single hidden layer, 15 neurons
@@ -23,18 +26,42 @@ training:
   early_stopping_patience: 20
 
 evaluation:
-  cv_folds: 10
+  cv_folds: 10           # full evaluation protocol: 10 folds x 5 repeats = 50 trainings
   cv_repeats: 5
+  inner_val_fraction: 0.15
+  n_jobs: 12             # worker processes for cross-validation (1 = serial, -1 = all logical cores)
   metrics: [accuracy, precision, recall, f1, roc_auc]
 
 tuning:
-  method: taguchi        # taguchi | grid | random | optuna
-  n_trials: 50
+  objective: accuracy    # metric maximised during search: accuracy | f1 | recall | roc_auc
+  cv_folds: 5            # cheap protocol used INSIDE the search: 5 folds x 2 repeats = 10 trainings
+  cv_repeats: 2
+
+  # Experiment A: 4 factors x 3 levels = 81 configurations (full grid is affordable = ground truth)
+  experiment_a:
+    budgets: [10, 27]    # trials given to random search / Optuna (10 = Taguchi: 9 runs + 1 confirmation)
+    n_seeds: 10          # independent repetitions of the stochastic methods
+    search_space:
+      hidden_width: [5, 15, 30]
+      learning_rate: [0.001, 0.003, 0.01]
+      activation: [sigmoid, relu, tanh]
+      max_epochs: [100, 200, 400]
+
+  # Experiment B: 8 factors (2 x 3^7 = 4374 configurations), too many for a grid
+  experiment_b:
+    budgets: [19, 54]    # 19 = Taguchi: 18 runs + 1 confirmation
+    n_seeds: 2
+    search_space:
+      n_layers: [1, 2]
+      hidden_width: [5, 15, 30]
+      activation: [sigmoid, relu, tanh]
+      learning_rate: [0.001, 0.003, 0.01]
+      max_epochs: [100, 200, 400]
+      batch_size: [16, 32, 64]
+      l2: [0.0, 0.0001, 0.001]
+      dropout: [0.0, 0.1, 0.3]
 
 tracking:
-  backend: mlflow        # mlflow | csv
+  backend: csv           # results are appended to results/metrics/runs.csv by utils.log_run
   experiment_name: breast-cancer-ann
   results_dir: results
-
-preprocessing:
-  pca_components: null   # null = scaling only; an int = PCA after scaling

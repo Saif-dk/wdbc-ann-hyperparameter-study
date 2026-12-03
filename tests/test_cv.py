@@ -21,7 +21,7 @@ def config():
     cfg = copy.deepcopy(load_config(str(ROOT / "config.yaml")))
     cfg["data"]["source"] = "sklearn"
     cfg["seed"] = 3
-    cfg["evaluation"].update(cv_folds=3, cv_repeats=2, inner_val_fraction=0.15)
+    cfg["evaluation"].update(cv_folds=3, cv_repeats=2, inner_val_fraction=0.15, n_jobs=1)  # tests must not depend on the user's n_jobs
     cfg["model"].update(hidden_layers=[8], activation="sigmoid", dropout=0.0, l2=0.0)
     cfg["training"].update(optimizer="adam", learning_rate=0.01, batch_size=32,
                            max_epochs=8, early_stopping_patience=3)
