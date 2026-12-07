@@ -10,7 +10,10 @@ data:
   drop_columns: [id]     # never feed the ID column to the model
 
 preprocessing:
-  pca_components: null   # null = scaling only; an int = PCA after scaling
+  pca_components: null       # legacy shortcut: PCA after scaling when no method is set
+  feature_selection: none    # none | corr | anova | mi | rf | rfe | pca   (see src/features.py)
+  n_features: null           # k for anova / mi / rf / rfe / pca
+  corr_threshold: 0.9        # for method corr: drop one of each pair with |r| above this
 
 model:
   hidden_layers: [15]    # paper baseline: single hidden layer, 15 neurons
@@ -24,6 +27,7 @@ training:
   batch_size: 32
   max_epochs: 200
   early_stopping_patience: 20
+  pos_weight: null       # class weight on malignant: null | 'balanced' | number > 0
 
 evaluation:
   cv_folds: 10           # full evaluation protocol: 10 folds x 5 repeats = 50 trainings
@@ -60,6 +64,53 @@ tuning:
       batch_size: [16, 32, 64]
       l2: [0.0, 0.0001, 0.001]
       dropout: [0.0, 0.1, 0.3]
+
+# Step 8: recall-oriented learning (class weights and decision thresholds)
+recall_study:
+  pos_weights: [null, balanced, 2, 3, 5, 10]   # trained with the paper-style baseline architecture
+  thresholds: [0.5, 0.4, 0.3, 0.2, 0.1, 0.05]  # fixed thresholds, chosen a priori
+  selection_beta: 2.0                          # F-beta used to select a threshold on validation data
+  target_recall: 0.98                          # target for the 'recall_target' policy
+  cost_ratios: [1, 5, 10, 20]                  # one missed cancer = this many false alarms
+  confirmation_seed_offset: 1000               # fresh CV folds for confirming the chosen operating point
+
+# Step 9: feature selection and dimensionality reduction
+feature_study:
+  methods: [anova, mi, rf, rfe, pca]    # evaluated for every k below (paper-style ANN, 10 x 5 CV)
+  ks: [3, 5, 10, 15, 20]
+  corr_thresholds: [0.95, 0.9, 0.8]     # the correlation filter has no k: the threshold decides
+  stability_ks: [5, 10]                 # k values used to measure how stable the selected features are
+  margin: 0.005                         # non-inferiority margin on accuracy (0.5 points), fixed a priori
+  leak_demo: {method: anova, ks: [3, 5]}   # methodology check: selecting on ALL data before CV
+
+# Step 10: classical comparison models, tuned with the same protocol as the ANN
+# (exhaustive grid, tuning.cv_folds x tuning.cv_repeats CV, objective = tuning.objective)
+baselines:
+  thresholds: [0.5, 0.3, 0.2, 0.1, 0.05]   # fixed operating points, same idea as Step 8
+  cost_ratios: [1, 5, 10, 20]
+  models:
+    logreg:
+      default: {C: 1.0}
+      search_space: {C: [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0]}
+    svm:
+      default: {C: 1.0, gamma: scale}
+      search_space: {C: [0.3, 1.0, 3.0, 10.0, 30.0, 100.0], gamma: [scale, 0.001, 0.003, 0.01, 0.1]}
+    random_forest:                          # max_depth 0 = no limit
+      default: {n_estimators: 100, max_depth: 0, max_features: sqrt, min_samples_leaf: 1}
+      search_space: {n_estimators: [100, 300], max_depth: [0, 4, 8], max_features: [sqrt, 0.5], min_samples_leaf: [1, 3]}
+    gradient_boosting:
+      default: {n_estimators: 100, learning_rate: 0.1, max_depth: 3, subsample: 1.0}
+      search_space: {n_estimators: [50, 100, 200], learning_rate: [0.03, 0.1, 0.3], max_depth: [1, 2, 3], subsample: [0.7, 1.0]}
+
+# Step 11: calibration and confirmation of the operating-point comparison
+calibration:
+  oof_file: baselines_oof_predictions.csv   # produced by notebook 07 (out-of-fold probabilities of every model)
+  ece_bins: 10                              # equal-width bins for the expected calibration error
+  reliability_bins: 8                       # equal-count bins for the reliability diagram
+  platt_C: 1.0                              # regularization of the Platt recalibration
+  fine_thresholds: {start: 0.005, stop: 0.995, n: 199}   # fine grid for the threshold-free operating curves
+  confirm_ratios: [5, 10, 20]               # cost ratios confirmed on fresh folds
+  fresh_seed_offset: 2000                   # new CV folds for the confirmation
 
 tracking:
   backend: csv           # results are appended to results/metrics/runs.csv by utils.log_run

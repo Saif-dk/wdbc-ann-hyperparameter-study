@@ -1,0 +1,5 @@
+1 missed cancer = ... false alarms,default cost,best pos_weight,best threshold,best cost,cost reduction,FN/fold,FP/fold
+1,1.36,none,0.5,1.36,0.0,0.84,0.52
+5,4.72,3,0.4,4.38,0.07203389830508466,0.62,1.28
+10,8.92,none,0.05,7.34,0.17713004484304928,0.34,3.94
+20,17.32,2,0.05,9.84,0.43187066974595845,0.2,5.84

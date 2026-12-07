@@ -118,3 +118,34 @@ def test_unknown_optimizer_raises(config, toy):
     config["training"]["optimizer"] = "banana"
     with pytest.raises(ValueError):
         train_model(build_ann(30, config), Xtr, ytr, Xva, yva, config)
+
+
+# ---------- class weights ----------
+
+def _imbalanced(n=400, seed=0):
+    rng = np.random.default_rng(seed)
+    y = (rng.random(n) < 0.2).astype(int)                    # 20 % positives
+    X = rng.normal(size=(n, 30)) + y[:, None] * 0.8          # overlapping classes
+    return X[:280], y[:280], X[280:], y[280:]
+
+
+def test_resolve_pos_weight():
+    from src.train import _resolve_pos_weight
+    assert _resolve_pos_weight(None, [0, 1]) is None
+    assert _resolve_pos_weight(3, [0, 1]) == 3.0
+    assert _resolve_pos_weight("balanced", [0, 0, 0, 1]) == 3.0     # n_neg / n_pos
+    for bad in ("banana", 0, -2, True):
+        with pytest.raises(ValueError):
+            _resolve_pos_weight(bad, [0, 1])
+
+
+def test_pos_weight_makes_the_model_flag_more_positives(config):
+    Xtr, ytr, Xva, yva = _imbalanced()
+    rates = {}
+    for w in (None, 10):
+        cfg = copy.deepcopy(config)
+        cfg["training"].update(pos_weight=w, max_epochs=40, early_stopping_patience=40)
+        set_seed(0)
+        model, _ = train_model(build_ann(30, cfg), Xtr, ytr, Xva, yva, cfg)
+        rates[w] = (predict_proba(model, Xva) >= 0.5).mean()
+    assert rates[10] > rates[None]                                    # more cancers flagged (more recall)

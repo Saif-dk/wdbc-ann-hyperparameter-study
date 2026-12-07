@@ -13,6 +13,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from src.features import build_feature_step
+
 
 def load_raw_data(config: dict) -> tuple[pd.DataFrame, pd.Series]:
     """Return features X (DataFrame) and target y (Series, 1 = malignant, 0 = benign).
@@ -81,19 +83,26 @@ def split_data(X, y, config: dict):
 def build_preprocessor(config: dict) -> Pipeline:
     """Return an UNFITTED preprocessing pipeline.
 
-    Why a Pipeline: when you call .fit(X_train), the scaler learns its mean/std
-    from the training data only. Calling .transform() on validation/test data then
-    reuses those statistics. Inside cross-validation, wrapping preprocessing and
-    model in one Pipeline makes scikit-learn refit the scaler on each training fold,
-    which prevents leakage.
+    Why a Pipeline: when you call .fit(X_train, y_train), the scaler (and any feature
+    selector) learns from the training data only. Calling .transform() on validation/test
+    data then reuses what was learned. Inside cross-validation, wrapping preprocessing and
+    model in one Pipeline makes scikit-learn refit everything on each training fold,
+    which prevents leakage. Always pass y to .fit(): supervised selectors need it.
 
     Optional step (off by default), read from config['preprocessing']:
-        pca_components: null | int | float   -> adds PCA after scaling
+        feature_selection: none | corr | anova | mi | rf | rfe | pca   (see src/features.py)
+        n_features:        k for anova / mi / rf / rfe / pca
+        corr_threshold:    for method corr
+        pca_components:    legacy shortcut for PCA after scaling (used when no method is set)
     """
     steps = [("scaler", StandardScaler())]
 
-    pca_components = config.get("preprocessing", {}).get("pca_components")
-    if pca_components is not None:
-        steps.append(("pca", PCA(n_components=pca_components, random_state=config["seed"])))
+    feature_step = build_feature_step(config)
+    if feature_step is not None:
+        steps.append(feature_step)
+    else:
+        pca_components = (config.get("preprocessing", {}) or {}).get("pca_components")
+        if pca_components is not None:
+            steps.append(("pca", PCA(n_components=pca_components, random_state=config["seed"])))
 
     return Pipeline(steps)

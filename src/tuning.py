@@ -157,6 +157,52 @@ def _record(params: dict, result: dict, phase: str) -> dict:
     return {"phase": phase, **params, "score": result["score"], "seconds": result["seconds"]}
 
 
+def _same_value(a, b) -> bool:
+    """Equality that treats 3 and 3.0 as equal (but 'sqrt' only equal to 'sqrt')."""
+    if isinstance(a, str) or isinstance(b, str):
+        return str(a) == str(b)
+    try:
+        return bool(np.isclose(float(a), float(b)))
+    except (TypeError, ValueError):
+        return a == b
+
+
+def matching_trials(trials: pd.DataFrame, params: dict) -> pd.Series:
+    """Boolean mask of the rows of a trials table that have exactly these parameter values.
+
+    Safer than comparing strings: a parameter dict mixing ints and floats is silently
+    turned into floats by pandas ('3' vs '3.0'), which makes naive comparisons miss.
+    """
+    mask = np.ones(len(trials), dtype=bool)
+    for factor, value in params.items():
+        mask &= trials[factor].map(lambda a: _same_value(a, value)).to_numpy(dtype=bool)
+    return pd.Series(mask, index=trials.index)
+
+
+def best_params_from_csv(path: str, factors: list) -> dict:
+    """Best configuration of a saved trials table (first row with the highest score), with clean types.
+
+    CSV round trips turn mixed columns into text ('0.001' next to 'scale'): numbers are converted
+    back to int / float and real words stay strings.
+    """
+    trials = pd.read_csv(path)
+    row = trials.loc[trials["score"].idxmax()]
+    params = {}
+    for f in factors:
+        v = row[f]
+        if hasattr(v, "item"):
+            v = v.item()
+        if isinstance(v, str):
+            for cast in (int, float):
+                try:
+                    v = cast(v)
+                    break
+                except ValueError:
+                    continue
+        params[f] = v
+    return params
+
+
 def best_of_first(trials: pd.DataFrame, k: int, factors: list) -> tuple:
     """Best observed (params, score) among the first k trials of a search."""
     head = trials.head(k)

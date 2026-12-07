@@ -1,0 +1,7 @@
+model,ratio 1,ratio 5,ratio 10,ratio 20
+"ANN (tuned, notebook 04)",1.30 (thr 0.5),4.22 (thr 0.2),6.92 (thr 0.2),9.90 (thr 0.05)
+logreg (tuned),1.34 (thr 0.5),4.56 (thr 0.3),6.66 (thr 0.1),7.66 (thr 0.1)
+svm (tuned),1.26 (thr 0.5),3.90 (thr 0.3),5.68 (thr 0.05),7.08 (thr 0.05)
+random_forest (tuned),2.32 (thr 0.5),6.20 (thr 0.2),8.40 (thr 0.2),12.16 (thr 0.1)
+gradient_boosting (tuned),1.88 (thr 0.5),5.02 (thr 0.2),7.40 (thr 0.1),11.42 (thr 0.05)
+ANN (paper-style),1.36 (thr 0.5),4.58 (thr 0.2),7.34 (thr 0.05),10.74 (thr 0.05)

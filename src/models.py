@@ -1,4 +1,7 @@
-"""Model definitions: the paper's baseline ANN, your variants, and comparison baselines."""
+"""Model definitions: the paper's baseline ANN and its variants.
+
+Classical comparison models (logistic regression, SVM, random forest, gradient boosting)
+live in src/baselines.py."""
 
 from torch import nn
 
@@ -32,9 +35,3 @@ def build_ann(input_dim: int, config: dict) -> nn.Sequential:
         prev = width
     layers.append(nn.Linear(prev, 1))
     return nn.Sequential(*layers)
-
-
-def build_baselines(config: dict) -> dict:
-    """Return tuned comparison models: logistic regression, SVM, random forest, boosting."""
-    # TODO (later step)
-    raise NotImplementedError

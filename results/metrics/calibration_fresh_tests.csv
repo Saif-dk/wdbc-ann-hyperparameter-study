@@ -1,0 +1,10 @@
+cost ratio,SVM vs,mean cost SVM,mean cost other,Δ (SVM - other),p-value,significant (Bonferroni)
+5,ANN (paper-style),4.16,4.6,-0.44,0.2584878573341902,False
+5,"ANN (tuned, notebook 04)",4.16,4.6,-0.44,0.3092833358445022,False
+5,logreg (tuned),4.16,4.72,-0.56,0.19397591641877565,False
+10,ANN (paper-style),6.32,6.88,-0.56,0.9698410040400975,False
+10,"ANN (tuned, notebook 04)",6.32,7.6,-1.28,0.12241904049598135,False
+10,logreg (tuned),6.32,6.78,-0.46,0.03647942348032918,False
+20,ANN (paper-style),8.32,10.08,-1.76,0.9849179574230023,False
+20,"ANN (tuned, notebook 04)",8.32,9.48,-1.16,0.46713210428140584,False
+20,logreg (tuned),8.32,7.78,0.54,0.03647942348032918,False

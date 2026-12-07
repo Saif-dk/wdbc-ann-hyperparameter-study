@@ -1,0 +1,9 @@
+model,ratio 1: fine grid,ratio 1: 5 thresholds,ratio 5: fine grid,ratio 5: 5 thresholds,ratio 10: fine grid,ratio 10: 5 thresholds,ratio 20: fine grid,ratio 20: 5 thresholds
+ANN (paper-style),1.18 (thr 0.600),1.36 (thr 0.5),4.46 (thr 0.250),4.58 (thr 0.2),7.18 (thr 0.040),7.34 (thr 0.05),9.44 (thr 0.020),10.74 (thr 0.05)
+"ANN (tuned, notebook 04)",1.20 (thr 0.590),1.30 (thr 0.5),4.04 (thr 0.220),4.22 (thr 0.2),6.46 (thr 0.040),6.92 (thr 0.2),8.02 (thr 0.035),9.90 (thr 0.05)
+logreg (tuned),1.08 (thr 0.440),1.34 (thr 0.5),4.12 (thr 0.385),4.56 (thr 0.3),5.96 (thr 0.120),6.66 (thr 0.1),6.96 (thr 0.120),7.66 (thr 0.1)
+svm (tuned),1.04 (thr 0.560),1.26 (thr 0.5),3.86 (thr 0.420),3.90 (thr 0.3),5.48 (thr 0.055),5.68 (thr 0.05),7.02 (thr 0.045),7.08 (thr 0.05)
+random_forest (tuned),2.22 (thr 0.515),2.32 (thr 0.5),6.06 (thr 0.195),6.20 (thr 0.2),7.72 (thr 0.145),8.40 (thr 0.2),10.72 (thr 0.145),12.16 (thr 0.1)
+gradient_boosting (tuned),1.86 (thr 0.510),1.88 (thr 0.5),4.66 (thr 0.155),5.02 (thr 0.2),7.04 (thr 0.075),7.40 (thr 0.1),10.84 (thr 0.045),11.42 (thr 0.05)
+ANN (paper-style) + Platt,1.36 (thr 0.595),1.42 (thr 0.5),4.48 (thr 0.320),4.56 (thr 0.3),7.40 (thr 0.065),7.58 (thr 0.05),10.82 (thr 0.030),11.18 (thr 0.05)
+"ANN (tuned, notebook 04) + Platt",1.36 (thr 0.515),1.40 (thr 0.5),4.44 (thr 0.245),4.70 (thr 0.3),6.98 (thr 0.065),7.40 (thr 0.1),10.10 (thr 0.055),10.44 (thr 0.05)

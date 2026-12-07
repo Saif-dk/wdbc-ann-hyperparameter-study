@@ -12,7 +12,7 @@ import pytest
 
 import src.tuning as tuning
 from src.tuning import (
-    TrialEvaluator, apply_params, best_of_first, choose_orthogonal_array, grid_search,
+    TrialEvaluator, apply_params, best_of_first, matching_trials, choose_orthogonal_array, grid_search,
     optuna_search, orthogonal_array, random_search, search_space_size,
     signal_to_noise_larger_is_better, taguchi_search,
 )
@@ -203,3 +203,13 @@ def test_evaluator_with_real_training_smoke():
     r = grid_search({"hidden_width": [4, 6], "activation": ["sigmoid", "relu"]}, ev)
     assert r["n_trials"] == 4 and 0.0 < r["best_score"] <= 1.0
     assert len(ev.cache) == 4 and (r["trials"]["seconds"] > 0).all()
+
+
+def test_matching_trials_handles_int_float_and_string_mixes():
+    trials = pd.DataFrame({"n_estimators": [50, 100, 100], "learning_rate": [0.1, 0.1, 0.3],
+                           "max_features": ["sqrt", "sqrt", 0.5], "score": [0.9, 0.95, 0.96]})
+    # pandas turns a mixed int/float dict into floats; the lookup must still find the row
+    default = {"n_estimators": 100.0, "learning_rate": 0.1, "max_features": "sqrt"}
+    assert list(matching_trials(trials, default)) == [False, True, False]
+    assert list(matching_trials(trials, {"n_estimators": 100, "max_features": 0.5})) == [False, False, True]
+    assert not matching_trials(trials, {"n_estimators": 7}).any()

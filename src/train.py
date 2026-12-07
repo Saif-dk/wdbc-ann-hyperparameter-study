@@ -13,6 +13,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.data import build_preprocessor
+from src.features import selected_mask
 from src.metrics import compute_metrics
 from src.utils import set_seed
 
@@ -40,6 +41,26 @@ def _loss_and_accuracy(model, X, y, loss_fn):
         return loss_fn(logits, y).item(), ((logits > 0).float() == y).float().mean().item()
 
 
+def _resolve_pos_weight(value, y_train):
+    """Turn config['training']['pos_weight'] into a float (or None).
+
+    None        -> unweighted loss (the paper-style baseline)
+    'balanced'  -> n_benign / n_malignant of the TRAINING data (about 1.7 on WDBC)
+    number > 0  -> that weight on the malignant class: a missed cancer costs `value`
+                   times more than a false alarm during training
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if value != "balanced":
+            raise ValueError(f"pos_weight must be None, 'balanced' or a positive number, got {value!r}")
+        y = np.asarray(y_train)
+        return float((y == 0).sum() / max((y == 1).sum(), 1))
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+        return float(value)
+    raise ValueError(f"pos_weight must be None, 'balanced' or a positive number, got {value!r}")
+
+
 def train_model(model, X_train, y_train, X_val, y_val, config: dict):
     """Train with mini-batches and early stopping on the validation loss.
 
@@ -64,7 +85,10 @@ def train_model(model, X_train, y_train, X_val, y_val, config: dict):
     optimizer = optimizers[t["optimizer"]](
         model.parameters(), lr=t["learning_rate"], weight_decay=config["model"].get("l2", 0.0)
     )
-    loss_fn = nn.BCEWithLogitsLoss()
+    pos_weight = _resolve_pos_weight(t.get("pos_weight"), y_train)
+    loss_fn = nn.BCEWithLogitsLoss(
+        pos_weight=None if pos_weight is None else torch.tensor([pos_weight], dtype=torch.float32)
+    )
 
     loader = DataLoader(
         TensorDataset(Xtr, ytr),
@@ -132,7 +156,7 @@ def _prepare_fold(X, y, train_idx, test_idx, config: dict, fold_seed: int):
     tr_idx, va_idx = train_test_split(
         train_idx, test_size=frac, stratify=y_arr[train_idx], random_state=fold_seed
     )
-    pre = build_preprocessor(config).fit(X_arr[tr_idx])
+    pre = build_preprocessor(config).fit(X_arr[tr_idx], y_arr[tr_idx])   # y: supervised selectors need it
     return (
         pre.transform(X_arr[tr_idx]), y_arr[tr_idx],
         pre.transform(X_arr[va_idx]), y_arr[va_idx],
@@ -141,19 +165,47 @@ def _prepare_fold(X, y, train_idx, test_idx, config: dict, fold_seed: int):
     )
 
 
-def _run_fold(model_builder, X, y, train_idx, test_idx, config, repeat, fold, fold_seed, threshold):
-    """Train and evaluate one fold; return a flat dict of metrics."""
+def _fit_fold(model_builder, X, y, train_idx, test_idx, config, fold_seed):
+    """Prepare one fold (no leakage), train the model, return it with val / test arrays."""
     torch.set_num_threads(1)  # tiny networks: 1 thread is fastest and avoids oversubscription
     A_tr, y_tr, A_va, y_va, A_te, y_te, _ = _prepare_fold(X, y, train_idx, test_idx, config, fold_seed)
 
     set_seed(fold_seed)
     model = model_builder(A_tr.shape[1], config)
     model, hist = train_model(model, A_tr, y_tr, A_va, y_va, {**config, "seed": fold_seed})
+    return model, hist, (A_va, y_va), (A_te, y_te)
 
+
+def _run_fold(model_builder, X, y, train_idx, test_idx, config, repeat, fold, fold_seed, threshold):
+    """Train and evaluate one fold; return a flat dict of metrics."""
+    model, hist, _, (A_te, y_te) = _fit_fold(model_builder, X, y, train_idx, test_idx, config, fold_seed)
     proba = predict_proba(model, A_te)
     out = compute_metrics(y_te, (proba >= threshold).astype(int), proba)
     out.update(repeat=repeat, fold=fold, epochs_run=hist["stopped_epoch"])
     return out
+
+
+def _run_fold_proba(model_builder, X, y, train_idx, test_idx, config, repeat, fold, fold_seed):
+    """Train one fold; return the predicted probabilities on its validation and test parts."""
+    model, hist, (A_va, y_va), (A_te, y_te) = _fit_fold(model_builder, X, y, train_idx, test_idx, config, fold_seed)
+    return {"repeat": repeat, "fold": fold, "epochs_run": hist["stopped_epoch"],
+            "test_idx": np.asarray(test_idx), "y_test": y_te, "p_test": predict_proba(model, A_te),
+            "y_val": y_va, "p_val": predict_proba(model, A_va)}
+
+
+def _launch_folds(worker, model_builder, X, y, config, n_jobs, **kwargs):
+    """Run `worker` on every CV fold (serially or in parallel); fold seed = config seed + fold index."""
+    if n_jobs is None:
+        n_jobs = config["evaluation"].get("n_jobs", 1)
+    if n_jobs != 1:
+        # worker processes must be able to `import src`, wherever the caller runs from
+        root = str(Path(__file__).resolve().parents[1])
+        os.environ["PYTHONPATH"] = root + os.pathsep + os.environ.get("PYTHONPATH", "")
+    jobs = [
+        delayed(worker)(model_builder, X, y, tr, te, config, rep, fold, config["seed"] + i, **kwargs)
+        for i, (rep, fold, tr, te) in enumerate(_cv_splits(X, y, config))
+    ]
+    return Parallel(n_jobs=n_jobs)(jobs)
 
 
 def cross_validate(model_builder, X, y, config: dict, n_jobs: int | None = None, threshold: float = 0.5) -> pd.DataFrame:
@@ -167,22 +219,49 @@ def cross_validate(model_builder, X, y, config: dict, n_jobs: int | None = None,
     Columns: repeat, fold, accuracy, precision, recall, f1, specificity, roc_auc,
     tn, fp, fn, tp, epochs_run. Summarize with metrics.summarize_cv.
     """
-    if n_jobs is None:
-        n_jobs = config["evaluation"].get("n_jobs", 1)
-    if n_jobs != 1:
-        # worker processes must be able to `import src`, wherever the caller runs from
-        root = str(Path(__file__).resolve().parents[1])
-        os.environ["PYTHONPATH"] = root + os.pathsep + os.environ.get("PYTHONPATH", "")
-
-    jobs = [
-        delayed(_run_fold)(model_builder, X, y, tr, te, config, rep, fold, config["seed"] + i, threshold)
-        for i, (rep, fold, tr, te) in enumerate(_cv_splits(X, y, config))
-    ]
-    rows = Parallel(n_jobs=n_jobs)(jobs)
+    rows = _launch_folds(_run_fold, model_builder, X, y, config, n_jobs, threshold=threshold)
     return pd.DataFrame(rows)[
         ["repeat", "fold", "accuracy", "precision", "recall", "f1", "specificity",
          "roc_auc", "tn", "fp", "fn", "tp", "epochs_run"]
     ]
+
+
+def cross_validate_proba(model_builder, X, y, config: dict, n_jobs: int | None = None) -> pd.DataFrame:
+    """Same folds and training as cross_validate, but return the PREDICTED PROBABILITIES.
+
+    One model is trained per fold; its probabilities are stored for the fold's inner
+    validation set (split='val') and test set (split='test'). Any decision threshold can
+    then be evaluated afterwards without retraining (see src/threshold.py). Thresholds are
+    to be chosen on the 'val' rows only; the 'test' rows are for reporting.
+
+    Columns: repeat, fold, split, row (sample position for test rows, -1 for val rows),
+    y_true, proba, epochs_run.
+    """
+    results = _launch_folds(_run_fold_proba, model_builder, X, y, config, n_jobs)
+    frames = []
+    for r in results:
+        for split, rows, yy, pp in (("test", r["test_idx"], r["y_test"], r["p_test"]),
+                                    ("val", np.full(len(r["y_val"]), -1), r["y_val"], r["p_val"])):
+            frames.append(pd.DataFrame({"repeat": r["repeat"], "fold": r["fold"], "split": split, "row": rows,
+                                        "y_true": yy.astype(int), "proba": pp, "epochs_run": r["epochs_run"]}))
+    return pd.concat(frames, ignore_index=True)
+
+
+def fold_feature_masks(X, y, config: dict) -> np.ndarray:
+    """Which original features does the configured selector keep in each CV fold?
+
+    Returns a boolean array (n_folds, n_features) using exactly the folds, inner splits and
+    fitting rules of cross_validate (no network is trained, so it is fast). Rows are None-free
+    only for selectors; for PCA there is nothing to return and a ValueError is raised.
+    """
+    masks = []
+    for i, (_, _, train_idx, test_idx) in enumerate(_cv_splits(X, y, config)):
+        pre = _prepare_fold(X, y, train_idx, test_idx, config, config["seed"] + i)[-1]
+        mask = selected_mask(pre, np.asarray(X).shape[1])
+        if mask is None:
+            raise ValueError("PCA does not select original features")
+        masks.append(mask)
+    return np.array(masks)
 
 
 def run_experiment(config: dict) -> dict:
