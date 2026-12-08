@@ -112,6 +112,18 @@ calibration:
   confirm_ratios: [5, 10, 20]               # cost ratios confirmed on fresh folds
   fresh_seed_offset: 2000                   # new CV folds for the confirmation
 
+# Step 12: explainability of the paper-style ANN (permutation importance, integrated gradients, ablation)
+explain:
+  perm_repeats: 10                 # shuffles per feature or group and fold
+  ig_steps: 50                     # integration steps of the integrated gradients
+  ablation_ks: [1, 2, 3, 5, 10, 15]
+  ablation_random_draws: 20        # random feature subsets compared with the top-k subset
+  shap_permutations: 30            # permutations of the SHAP permutation explainer (0 = skip SHAP)
+  shap_background: 50              # training samples that define 'a missing feature' for SHAP
+  top_k: 5                         # size of the 'top features' sets used for stability
+  hard_case_min_repeats: 3         # a patient is a hard case if all models are wrong in at least this many of the repeats
+  hard_case_models: ['ANN (tuned, notebook 04)', 'logreg (tuned)', 'svm (tuned)', 'random_forest (tuned)', 'gradient_boosting (tuned)']
+
 tracking:
   backend: csv           # results are appended to results/metrics/runs.csv by utils.log_run
   experiment_name: breast-cancer-ann

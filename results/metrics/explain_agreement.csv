@@ -1,0 +1,7 @@
+view A,view B,Spearman (mean over folds),std
+permutation,integrated gradients,0.578607341490545,0.17983096395666637
+permutation,SHAP,0.5873459399332592,0.1766227254215551
+permutation,logistic regression |coef|,0.531230255839822,0.1807569353136823
+integrated gradients,SHAP,0.9422647385984426,0.024544345208766784
+integrated gradients,logistic regression |coef|,0.783635150166852,0.058928340332580154
+SHAP,logistic regression |coef|,0.8775884315906564,0.04328536402966582

@@ -1,0 +1,31 @@
+case,true label,mean predicted P(malignant),feature,value (standardized),integrated gradient,SHAP
+"hard case, row 40",malignant,0.04559956,worst smoothness,-1.0104258,-1.3219687,-0.7174187733915014
+"hard case, row 40",malignant,0.04559956,worst texture,0.75510246,1.1084018,0.42686750965910036
+"hard case, row 40",malignant,0.04559956,fractal dimension error,-0.93508685,0.9181555,0.36948773899705456
+"hard case, row 40",malignant,0.04559956,mean concave points,-0.7329417,-0.84746236,-0.4078006249302999
+"hard case, row 40",malignant,0.04559956,mean concavity,-0.7174903,-0.82316655,-0.35550740281209975
+"hard case, row 73",malignant,0.03114434,worst texture,-0.78917456,-1.27232,-0.7647012565358231
+"hard case, row 73",malignant,0.03114434,worst symmetry,-0.50836295,-0.66165745,-0.48268391558586937
+"hard case, row 73",malignant,0.03114434,mean texture,-0.81565934,-0.59838855,-0.3531051523803733
+"hard case, row 73",malignant,0.03114434,radius error,-0.45605427,-0.58591133,-0.28394971899252075
+"hard case, row 73",malignant,0.03114434,worst smoothness,0.37648517,0.47820473,0.1840910343343392
+"hard case, row 135",malignant,0.047802646,worst texture,1.2394531,1.5438467,0.6908720049346486
+"hard case, row 135",malignant,0.047802646,mean texture,0.73436177,0.65251017,0.2828250809942683
+"hard case, row 135",malignant,0.047802646,radius error,-0.6141707,-0.62563145,-0.28199439620276295
+"hard case, row 135",malignant,0.047802646,compactness error,-0.755873,0.6095282,0.2660845985338091
+"hard case, row 135",malignant,0.047802646,perimeter error,-0.70989144,-0.5632809,-0.2596137766460578
+"hard case, row 297",malignant,0.007422564,worst symmetry,-1.5146128,-0.88271064,-0.5833394529605904
+"hard case, row 297",malignant,0.007422564,worst smoothness,-0.83259946,-0.5596227,-0.4011709410424033
+"hard case, row 297",malignant,0.007422564,worst concavity,-1.0131156,-0.55354536,-0.37242301319589216
+"hard case, row 297",malignant,0.007422564,radius error,0.9410492,0.52996445,0.22442488178213438
+"hard case, row 297",malignant,0.007422564,mean concavity,-0.7795745,-0.3994438,-0.27393990317781763
+"clear malignant, row 78",malignant,0.9978722,worst symmetry,4.14799,1.1056321,1.075426420399283
+"clear malignant, row 78",malignant,0.9978722,mean concavity,3.6313138,0.91499007,0.9683334494758397
+"clear malignant, row 78",malignant,0.9978722,symmetry error,7.5542784,-0.8374151,-0.7066623577767671
+"clear malignant, row 78",malignant,0.9978722,mean concave points,2.888167,0.7418809,0.8225331356632832
+"clear malignant, row 78",malignant,0.9978722,perimeter error,3.0484867,0.5933503,0.6039761120622357
+"clear benign, row 241",benign,0.0025303673,worst smoothness,-1.2639244,-0.6584536,-0.42653256282523894
+"clear benign, row 241",benign,0.0025303673,radius error,-1.0776085,-0.63000137,-0.3959248805388964
+"clear benign, row 241",benign,0.0025303673,worst texture,-0.8569187,-0.5779622,-0.4166377065385071
+"clear benign, row 241",benign,0.0025303673,worst concave points,-1.1269166,-0.50260836,-0.4294546488297482
+"clear benign, row 241",benign,0.0025303673,compactness error,-1.1380163,0.4997809,0.32265927296994873

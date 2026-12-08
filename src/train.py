@@ -8,11 +8,14 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib import Parallel, delayed
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import RepeatedStratifiedKFold, train_test_split
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.data import build_preprocessor
+from src.explain import (ablation_curve, feature_groups, integrated_gradients, model_logit,
+                         permutation_importance, shap_values)
 from src.features import selected_mask
 from src.metrics import compute_metrics
 from src.utils import set_seed
@@ -245,6 +248,85 @@ def cross_validate_proba(model_builder, X, y, config: dict, n_jobs: int | None =
             frames.append(pd.DataFrame({"repeat": r["repeat"], "fold": r["fold"], "split": split, "row": rows,
                                         "y_true": yy.astype(int), "proba": pp, "epochs_run": r["epochs_run"]}))
     return pd.concat(frames, ignore_index=True)
+
+
+def _run_fold_explain(model_builder, X, y, train_idx, test_idx, config, repeat, fold, fold_seed,
+                      names, group_sets, n_repeats, ig_steps, ks, n_random, lr_C, shap_perms=0, shap_background=50):
+    """Train the ANN on one fold and compute every explanation on that fold's held-out samples."""
+    torch.set_num_threads(1)
+    A_tr, y_tr, A_va, y_va, A_te, y_te, _ = _prepare_fold(X, y, train_idx, test_idx, config, fold_seed)
+    set_seed(fold_seed)
+    model = model_builder(A_tr.shape[1], config)
+    model, _ = train_model(model, A_tr, y_tr, A_va, y_va, {**config, "seed": fold_seed})
+    pp = lambda A: predict_proba(model, A)
+
+    perm = []
+    for kind, groups in group_sets.items():                       # importance on the HELD-OUT test fold
+        df = permutation_importance(pp, A_te, y_te, groups, n_repeats, seed=fold_seed)
+        perm.append(df.assign(kind=kind, repeat=repeat, fold=fold))
+
+    # ranking for the ablation test comes from the VALIDATION rows, so the faithfulness check on the
+    # test fold does not reuse the data the importance was measured on
+    imp_val = permutation_importance(pp, A_va, y_va, group_sets["feature"], n_repeats, seed=fold_seed)
+    ranking = np.argsort(-imp_val["delta_log_loss"].to_numpy(), kind="stable")
+    ablation = ablation_curve(pp, A_te, y_te, ranking, ks, n_random, seed=fold_seed).assign(repeat=repeat, fold=fold)
+
+    lr = LogisticRegression(C=lr_C, max_iter=5000).fit(A_tr, y_tr)
+
+    shap_out = {}
+    if shap_perms:                                                   # SHAP on the logit scale, background from the training part
+        rows = np.random.default_rng(fold_seed).choice(len(A_tr), size=min(shap_background, len(A_tr)), replace=False)
+        values, base = shap_values(lambda A: model_logit(model, A), A_te, A_tr[rows], shap_perms, seed=fold_seed)
+        shap_out = {"shap": values, "shap_base": base}
+    return {**shap_out, "repeat": repeat, "fold": fold, "test_idx": np.asarray(test_idx), "y_test": y_te,
+            "proba": pp(A_te), "logit": model_logit(model, A_te), "logit0": float(model_logit(model, np.zeros((1, A_te.shape[1])))[0]),
+            "ig": integrated_gradients(model, A_te, steps=ig_steps), "z": A_te, "lr_coef": lr.coef_[0],
+            "rank": np.argsort(ranking), "perm": pd.concat(perm, ignore_index=True), "ablation": ablation}
+
+
+def explain_cross_validate(model_builder, X, y, config: dict, n_jobs: int | None = None, n_repeats: int = 10,
+                           ig_steps: int = 50, ks=(1, 2, 3, 5, 10, 15), n_random: int = 20, lr_C: float = 1.0,
+                           shap_permutations: int = 0, shap_background: int = 50) -> dict:
+    """Train one network per CV fold and explain it on the fold's held-out samples.
+
+    Returns a dict of DataFrames:
+      perm      repeat, fold, kind ('feature' / 'characteristic' / 'statistic'), group, delta_log_loss, delta_auc
+      ablation  repeat, fold, kind ('top' / 'random'), k, auc, accuracy, log_loss
+      ig        one row per tested sample: repeat, fold, row, y_true, proba, logit, logit0 + one column per
+                feature with its integrated-gradient attribution (log-odds scale)
+      z         same layout, standardized feature values of those samples
+      lr_coef   repeat, fold + one column per feature: standardized logistic-regression coefficients (reference model)
+      rank      repeat, fold + one column per feature: rank of the feature in the validation-set importance
+                ranking used for the ablation test (0 = most important)
+      shap      (only if shap_permutations > 0) same layout as ig, with SHAP values on the log-odds scale and
+                a column shap_base (expected logit over the background); sum of the features + shap_base = logit
+    Validation rows (never test labels) decide the ablation ranking; IG uses no labels at all.
+    """
+    names = list(X.columns)
+    group_sets = {by: feature_groups(names, by) for by in ("feature", "characteristic", "statistic")}
+    results = _launch_folds(_run_fold_explain, model_builder, X, y, config, n_jobs, names=names, group_sets=group_sets,
+                            n_repeats=n_repeats, ig_steps=ig_steps, ks=tuple(ks), n_random=n_random, lr_C=lr_C,
+                            shap_perms=shap_permutations, shap_background=shap_background)
+
+    def per_sample(key):
+        frames = []
+        for r in results:
+            meta = pd.DataFrame({"repeat": r["repeat"], "fold": r["fold"], "row": r["test_idx"], "y_true": r["y_test"].astype(int),
+                                 "proba": r["proba"], "logit": r["logit"], "logit0": r["logit0"]})
+            frames.append(pd.concat([meta, pd.DataFrame(r[key], columns=names)], axis=1))
+        return pd.concat(frames, ignore_index=True)
+
+    def per_fold(key):
+        return pd.DataFrame([{"repeat": r["repeat"], "fold": r["fold"], **dict(zip(names, r[key]))} for r in results])
+
+    out = {"perm": pd.concat([r["perm"] for r in results], ignore_index=True),
+           "ablation": pd.concat([r["ablation"] for r in results], ignore_index=True),
+           "ig": per_sample("ig"), "z": per_sample("z"), "lr_coef": per_fold("lr_coef"), "rank": per_fold("rank")}
+    if shap_permutations:
+        frame = per_sample("shap")
+        frame.insert(7, "shap_base", np.concatenate([np.full(len(r["test_idx"]), r["shap_base"]) for r in results]))
+        out["shap"] = frame
+    return out
 
 
 def fold_feature_masks(X, y, config: dict) -> np.ndarray:
