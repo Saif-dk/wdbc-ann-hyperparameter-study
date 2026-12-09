@@ -124,6 +124,22 @@ explain:
   hard_case_min_repeats: 3         # a patient is a hard case if all models are wrong in at least this many of the repeats
   hard_case_models: ['ANN (tuned, notebook 04)', 'logreg (tuned)', 'svm (tuned)', 'random_forest (tuned)', 'gradient_boosting (tuned)']
 
+# Step 13: nested cross-validation and the MODEL SELECTION RULE.
+# Fixed BEFORE any nested result exists (commit this file before running notebook 10).
+nested:
+  candidates: [logreg, svm, ann_paper, ann_tuned]
+  inner_folds: 5            # inner CV of logistic regression and SVM (grids from baselines.models)
+  ann_inner_folds: 3        # inner CV of the ANN candidates
+  ann_search_budget: 8      # configurations the tuned ANN chooses from (the paper-style one + 7 seeded random ones)
+  alpha: 0.05
+  simplicity: {logreg: 1, svm: 2, ann_paper: 3, ann_tuned: 3}   # tier 1 = most transparent
+  selection:
+    # 1) best = highest mean outer-fold accuracy; a candidate is TIED unless significantly worse (paired Wilcoxon, Bonferroni)
+    # 2) recall_guard: a tied candidate must also not be significantly worse than the best-recall candidate
+    #    (a missed cancer is the costly error; added before running, see docs)
+    # 3) among the eligible candidates: lowest simplicity tier, then lowest Brier score, then fewest missed cancers
+    recall_guard: true
+
 tracking:
   backend: csv           # results are appended to results/metrics/runs.csv by utils.log_run
   experiment_name: breast-cancer-ann

@@ -1,0 +1,87 @@
+{
+ "date": "2026-12-09",
+ "rule_fingerprint": "2369fc32c3e0",
+ "rule": {
+  "candidates": [
+   "logreg",
+   "svm",
+   "ann_paper",
+   "ann_tuned"
+  ],
+  "inner_folds": 5,
+  "ann_inner_folds": 3,
+  "ann_search_budget": 8,
+  "alpha": 0.05,
+  "simplicity": {
+   "logreg": 1,
+   "svm": 2,
+   "ann_paper": 3,
+   "ann_tuned": 3
+  },
+  "selection": {
+   "recall_guard": true
+  }
+ },
+ "chosen": "logreg",
+ "steps": [
+  "Best mean accuracy: svm (0.9786); best mean recall: ann_paper (0.9603).",
+  "Significance threshold per comparison: 0.0167 (alpha 0.05 / 3).",
+  "Tied on accuracy with svm: ann_paper, ann_tuned, logreg, svm.",
+  "Passing the recall guard: ann_paper, ann_tuned, logreg, svm.",
+  "Eligible: ann_paper, ann_tuned, logreg, svm.",
+  "Tie-breakers (simplicity tier, then Brier score, then missed cancers) select: logreg."
+ ],
+ "most_frequent_params": {
+  "C": 1.0
+ },
+ "candidates": {
+  "ann_paper": {
+   "accuracy": 0.9761090225563911,
+   "recall": 0.9603030303030302,
+   "brier": 0.019533786974882658,
+   "missed cancers/fold": 0.84,
+   "p (accuracy vs best)": 0.32194416285316974,
+   "tied on accuracy": true,
+   "p (recall vs best recall)": null,
+   "passes recall guard": true,
+   "eligible": true,
+   "simplicity tier": 3.0
+  },
+  "ann_tuned": {
+   "accuracy": 0.9757518796992481,
+   "recall": 0.9593939393939394,
+   "brier": 0.02106578501066538,
+   "missed cancers/fold": 0.86,
+   "p (accuracy vs best)": 0.2073660659044937,
+   "tied on accuracy": true,
+   "p (recall vs best recall)": 0.7772974107895215,
+   "passes recall guard": true,
+   "eligible": true,
+   "simplicity tier": 3.0
+  },
+  "logreg": {
+   "accuracy": 0.977531328320802,
+   "recall": 0.9554978354978355,
+   "brier": 0.02052148157899454,
+   "missed cancers/fold": 0.94,
+   "p (accuracy vs best)": 0.23859282931643555,
+   "tied on accuracy": true,
+   "p (recall vs best recall)": 0.3107621470709325,
+   "passes recall guard": true,
+   "eligible": true,
+   "simplicity tier": 1.0
+  },
+  "svm": {
+   "accuracy": 0.9785651629072681,
+   "recall": 0.9593939393939394,
+   "brier": 0.019921279846651197,
+   "missed cancers/fold": 0.86,
+   "p (accuracy vs best)": null,
+   "tied on accuracy": true,
+   "p (recall vs best recall)": 0.792646773635438,
+   "passes recall guard": true,
+   "eligible": true,
+   "simplicity tier": 2.0
+  }
+ }
+}
