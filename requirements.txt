@@ -10,3 +10,5 @@ mlflow
 shap
 pyyaml
 jupyter
+streamlit
+joblib

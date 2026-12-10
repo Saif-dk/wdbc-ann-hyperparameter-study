@@ -140,6 +140,18 @@ nested:
     # 3) among the eligible candidates: lowest simplicity tier, then lowest Brier score, then fewest missed cancers
     recall_guard: true
 
+# Step 14: the final model, its registry entry and the interface
+final_model:
+  model_name: wdbc-classifier
+  alias: champion
+  tracking_uri: sqlite:///mlflow.db     # local MLflow store (registry needs a database-backed store)
+  experiment_name: breast-cancer-ann
+  models_dir: models                    # local copy of the model, card and operating points (used by the app as fallback)
+  cost_ratios: [1, 5, 10, 20]
+  tuning_criterion: log_loss            # how the final regularization is chosen on all data: log_loss | accuracy (the nested CV used accuracy)
+  default_cost_ratio: 5                 # the app's starting operating point: a PLACEHOLDER for a clinical decision (ratio 10 already flags ~13 % of benign cases)
+  fine_thresholds: {start: 0.005, stop: 0.995, n: 199}
+
 tracking:
   backend: csv           # results are appended to results/metrics/runs.csv by utils.log_run
   experiment_name: breast-cancer-ann

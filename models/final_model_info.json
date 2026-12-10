@@ -1,0 +1,130 @@
+{
+ "model_name": "wdbc-classifier",
+ "candidate": "logreg",
+ "candidate_label": "Logistic regression (L2)",
+ "params": {
+  "C": 1.0
+ },
+ "params_text": "C = 1.0",
+ "n_samples": 569,
+ "date": "2026-12-10",
+ "tuning_text": "Regularization chosen by inner 5-fold cross-validated **log loss** over 9 configurations: {'C': 1.0}. The accuracy criterion used in the nested cross-validation would have chosen {'C': 0.1} (log-loss criterion: {'C': 1.0}).",
+ "final_cv": {
+  "accuracy": 0.9771804511278195,
+  "recall": 0.9592640692640692,
+  "fn": 0.86,
+  "fp": 0.44
+ },
+ "calibration": {
+  "brier": 0.019698079052592125,
+  "log_loss": 0.0759418373750851,
+  "ece": 0.015033640524891709,
+  "slope": 1.129579148179627,
+  "intercept": 0.1584440761168856
+ },
+ "tuning_choices": {
+  "accuracy": {
+   "C": 0.1
+  },
+  "log_loss": {
+   "C": 1.0
+  }
+ },
+ "rule_fingerprint": "2369fc32c3e0",
+ "selection_steps": [
+  "Best mean accuracy: svm (0.9786); best mean recall: ann_paper (0.9603).",
+  "Significance threshold per comparison: 0.0167 (alpha 0.05 / 3).",
+  "Tied on accuracy with svm: ann_paper, ann_tuned, logreg, svm.",
+  "Passing the recall guard: ann_paper, ann_tuned, logreg, svm.",
+  "Eligible: ann_paper, ann_tuned, logreg, svm.",
+  "Tie-breakers (simplicity tier, then Brier score, then missed cancers) select: logreg."
+ ],
+ "candidates_text": "ann_paper 97.61%, ann_tuned 97.58%, logreg 97.75%, svm 97.86%",
+ "nested_performance": {
+  "accuracy": 0.977531328320802,
+  "recall": 0.9554978354978355,
+  "brier": 0.02052148157899454,
+  "missed cancers/fold": 0.94,
+  "p (accuracy vs best)": 0.23859282931643555,
+  "tied on accuracy": true,
+  "p (recall vs best recall)": 0.3107621470709325,
+  "passes recall guard": true,
+  "eligible": true,
+  "simplicity tier": 1.0,
+  "AUC": 0.9953429533429534
+ },
+ "accuracy_ci": [
+  0.9631645579074655,
+  0.9918980987341386
+ ],
+ "n_outer_folds": 50,
+ "operating_points": [
+  {
+   "cost_ratio": 1,
+   "threshold": 0.485,
+   "fn_per_fold": 0.76,
+   "fp_per_fold": 0.44,
+   "cost_per_fold": 1.2,
+   "recall_proxy": 0.9641509433962264
+  },
+  {
+   "cost_ratio": 5,
+   "threshold": 0.425,
+   "fn_per_fold": 0.66,
+   "fp_per_fold": 0.62,
+   "cost_per_fold": 3.9200000000000004,
+   "recall_proxy": 0.9688679245283018
+  },
+  {
+   "cost_ratio": 10,
+   "threshold": 0.055,
+   "fn_per_fold": 0.18,
+   "fp_per_fold": 4.8,
+   "cost_per_fold": 6.6,
+   "recall_proxy": 0.9915094339622641
+  },
+  {
+   "cost_ratio": 20,
+   "threshold": 0.04,
+   "fn_per_fold": 0.12,
+   "fp_per_fold": 5.48,
+   "cost_per_fold": 7.880000000000001,
+   "recall_proxy": 0.9943396226415094
+  }
+ ],
+ "default_cost_ratio": 5,
+ "operating_points_source": "cross-validated predictions of the final configuration (slightly optimistic: its regularization was tuned on all data)",
+ "feature_names": [
+  "mean radius",
+  "mean texture",
+  "mean perimeter",
+  "mean area",
+  "mean smoothness",
+  "mean compactness",
+  "mean concavity",
+  "mean concave points",
+  "mean symmetry",
+  "mean fractal dimension",
+  "radius error",
+  "texture error",
+  "perimeter error",
+  "area error",
+  "smoothness error",
+  "compactness error",
+  "concavity error",
+  "concave points error",
+  "symmetry error",
+  "fractal dimension error",
+  "worst radius",
+  "worst texture",
+  "worst perimeter",
+  "worst area",
+  "worst smoothness",
+  "worst compactness",
+  "worst concavity",
+  "worst concave points",
+  "worst symmetry",
+  "worst fractal dimension"
+ ],
+ "git_commit": "7ec9e99"
+}

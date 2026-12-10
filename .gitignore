@@ -22,3 +22,7 @@ results/models/
 .DS_Store
 .vscode/
 .idea/
+
+mlflow.db
+mlruns/
+mlartifacts/
